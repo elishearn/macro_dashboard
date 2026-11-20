@@ -3,6 +3,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import pandas as pd
 from fred_engine import fetch_macro_mvp_data
+from market_engine import fetch_market_data
 
 # 1. Configure wide browser layout
 st.set_page_config(page_title="FRED Macro MVP", layout="wide")
@@ -11,7 +12,12 @@ st.title("Macro & Structural Profit Regime Dashboard")
 # 2. Cache data for 1 hour (3600 seconds)
 @st.cache_data(ttl=3600)
 def load_cached_data():
-    return fetch_macro_mvp_data(start_date="2005-01-01")
+    macro_df = fetch_macro_mvp_data(start_date="2005-01-01")
+    mkt_df = fetch_market_data(start_date="2005-01-01")
+    combined = macro_df.join(mkt_df, how="outer").sort_index().ffill()
+    if {"CAPE_Earnings_Yield_Pct", "Real_Yield_10Y"}.issubset(combined.columns):
+        combined["Excess_CAPE_Yield_Pct"] = combined["CAPE_Earnings_Yield_Pct"] - combined["Real_Yield_10Y"]
+    return combined
 
 df = load_cached_data()
 
@@ -94,7 +100,6 @@ row2[3].metric(
 )
 
 st.divider()
-st.divider()
 
 # 4. Interactive Timeframe Filter
 timeframe = st.radio(
@@ -115,27 +120,132 @@ elif timeframe == "10Y":
 else:
     plot_df = df
 
-# 5. Tabbed Views for Macro Pillars
-tab1, tab2, tab3 = st.tabs([
-    "1. Rates & Profit Paradigm",
-    "2. Consumer Buying Power Tripwires",
-    "3. AI Capex & Fiscal Backstop"
+# 5. Four-Pillar Tabs
+tab1, tab2, tab3, tab4 = st.tabs([
+    "1. Regime-Adjusted Valuation",
+    "2. Cash Flow Conversion & Credit",
+    "3. Kalecki-Levy Demand Floor",
+    "4. Physical Bottleneck & Inflation"
 ])
 
+# --- PILLAR 1: REGIME-ADJUSTED VALUATION ---
 with tab1:
-    st.subheader("10-Year Inflation Breakeven vs. Term Premium")
-    fig_rates = go.Figure()
-    fig_rates.add_trace(go.Scatter(
-        x=plot_df.index, y=plot_df["Breakeven_10Y"],
-        name="10Y Breakeven (%)", connectgaps=True
+    st.info(
+        "**Thesis Context:** Elevated CAPE multiples can persist under asset-light, high-margin monopoly regimes, "
+        "but valuation gravity takes hold if **real hurdle rates** compress the Excess CAPE Yield or if **S&P 500 price trend** breaks its 200-day moving average."
+    )
+
+    st.subheader("S&P 500 Price Trend vs. 200-Day Moving Average")
+    fig_spx = make_subplots(
+        rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.06, row_heights=[0.7, 0.3]
+    )
+    spx_clean = plot_df.dropna(subset=["SPX_Close"])
+    fig_spx.add_trace(
+        go.Scatter(x=spx_clean.index, y=spx_clean["SPX_Close"], name="S&P 500", line=dict(color="#1f77b4")),
+        row=1, col=1
+    )
+    fig_spx.add_trace(
+        go.Scatter(x=spx_clean.index, y=spx_clean["SPX_200DMA"], name="200-Day SMA", line=dict(color="#ff7f0e", dash="dash")),
+        row=1, col=1
+    )
+    fig_spx.add_trace(
+        go.Scatter(
+            x=spx_clean.index, y=spx_clean["SPX_vs_200DMA_Pct"],
+            name="% vs 200-DMA", line=dict(color="#2ca02c"), fill="tozeroy"
+        ),
+        row=2, col=1
+    )
+    fig_spx.add_hline(y=0, line_dash="dash", line_color="#d62728", annotation_text="0% Trend Line", row=2, col=1)
+    fig_spx.update_layout(height=460, hovermode="x unified")
+    fig_spx.update_yaxes(title_text="Index Level", row=1, col=1)
+    fig_spx.update_yaxes(title_text="% Diff", row=2, col=1)
+    st.plotly_chart(fig_spx, width="stretch")
+
+    st.subheader("Shiller CAPE vs. Excess CAPE Yield (CAPE Earnings Yield minus 10Y Real Yield)")
+    cape_med = df["Shiller_CAPE"].dropna().median()
+    fig_cape = make_subplots(specs=[[{"secondary_y": True}]])
+    cape_clean = plot_df.dropna(subset=["Shiller_CAPE"])
+    fig_cape.add_trace(
+        go.Scatter(x=cape_clean.index, y=cape_clean["Shiller_CAPE"], name="Shiller CAPE (x)", line=dict(color="#9467bd")),
+        secondary_y=False
+    )
+    fig_cape.add_trace(
+        go.Scatter(
+            x=cape_clean.index, y=cape_clean["Excess_CAPE_Yield_Pct"],
+            name="Excess CAPE Yield (%)", line=dict(color="#17becf", dash="dot")
+        ),
+        secondary_y=True
+    )
+    fig_cape.add_hline(
+        y=cape_med, line_dash="dash", line_color="gray",
+        annotation_text=f"Post-2005 CAPE Med ({cape_med:.1f}x)", secondary_y=False
+    )
+    fig_cape.add_hline(
+        y=1.5, line_dash="dot", line_color="#d62728",
+        annotation_text="1.5% Thin Equity Risk Cushion", annotation_position="bottom right", secondary_y=True
+    )
+    fig_cape.update_layout(height=380, hovermode="x unified")
+    fig_cape.update_yaxes(title_text="Shiller CAPE (x)", secondary_y=False)
+    fig_cape.update_yaxes(title_text="Excess CAPE Yield (%)", secondary_y=True)
+    st.plotly_chart(fig_cape, width="stretch")
+
+# --- PILLAR 2: CASH FLOW CONVERSION & CREDIT ---
+with tab2:
+    st.info(
+        "**Thesis Context:** Asset-light compounders lose their structural edge when capex intensity outruns internal cash flow "
+        "(crossing above **100%**) and forces reliance on external capital markets—especially if **CCC distress** begins bifurcating from broad credit."
+    )
+
+    st.subheader("Capex Intensity: Nonresidential Fixed Investment / Corporate Net Cash Flow (%)")
+    fig_cx = go.Figure()
+    fig_cx.add_trace(go.Scatter(
+        x=plot_df.index, y=plot_df["Capex_to_CashFlow_Pct"],
+        name="Capex / Net Cash Flow (%)", line=dict(color="#1f77b4", width=2.5), connectgaps=True
     ))
-    fig_rates.add_trace(go.Scatter(
-        x=plot_df.index, y=plot_df["Term_Premium_10Y"],
-        name="10Y Term Premium (%)", connectgaps=True
-    ))
-    fig_rates.add_hline(y=0, line_dash="dash", line_color="gray")
-    fig_rates.update_layout(height=380, hovermode="x unified", yaxis_title="Percent (%)")
-    st.plotly_chart(fig_rates, use_container_width=True)
+    fig_cx.add_hline(
+        y=100.0, line_dash="dash", line_color="#d62728",
+        annotation_text="100% Self-Funded Ceiling (External Funding Required Above)"
+    )
+    fig_cx.update_layout(height=380, hovermode="x unified", yaxis_title="Percent of Net Cash Flow (%)")
+    st.plotly_chart(fig_cx, width="stretch")
+
+    st.subheader("Credit Market Stress: HY & IG Spreads vs. CCC-to-HY Distress Ratio (Rolling 3Y FRED Window)")
+    credit_clean = plot_df.dropna(subset=["HY_Credit_Spread", "CCC_to_HY_Ratio"])
+    fig_cred = make_subplots(specs=[[{"secondary_y": True}]])
+    fig_cred.add_trace(
+        go.Scatter(x=credit_clean.index, y=credit_clean["HY_Credit_Spread"], name="HY OAS (%)", line=dict(color="#ff7f0e")),
+        secondary_y=False
+    )
+    fig_cred.add_trace(
+        go.Scatter(x=credit_clean.index, y=credit_clean["IG_Credit_Spread"], name="IG OAS (%)", line=dict(color="#2ca02c")),
+        secondary_y=False
+    )
+    fig_cred.add_trace(
+        go.Scatter(
+            x=credit_clean.index, y=credit_clean["CCC_to_HY_Ratio"],
+            name="CCC / HY Ratio (x)", line=dict(color="#d62728", dash="dot")
+        ),
+        secondary_y=True
+    )
+    fig_cred.add_hline(
+        y=4.0, line_dash="dash", line_color="#ff7f0e",
+        annotation_text="4.0% HY Stress Line", secondary_y=False
+    )
+    fig_cred.add_hline(
+        y=3.5, line_dash="dash", line_color="#d62728",
+        annotation_text="3.50x CCC Bifurcation", annotation_position="bottom right", secondary_y=True
+    )
+    fig_cred.update_layout(height=380, hovermode="x unified")
+    fig_cred.update_yaxes(title_text="OAS Spread (%)", secondary_y=False)
+    fig_cred.update_yaxes(title_text="CCC / HY Multiple (x)", secondary_y=True)
+    st.plotly_chart(fig_cred, width="stretch")
+
+# --- PILLAR 3: KALECKI-LEVY DEMAND FLOOR ---
+with tab3:
+    st.info(
+        "**Thesis Context:** Under the Kalecki-Levy profit identity, record corporate profit shares rely on persistent **government deficits** "
+        "and **household dissaving**. Watch for fiscal consolidation, labor reclaiming GDI share, or an exhausted consumer buffer (**Saving Rate < 6.0%**)."
+    )
 
     st.subheader("GDI Split: Corporate Profits vs. Employee Compensation (% of GDI)")
     fig_gdi = make_subplots(specs=[[{"secondary_y": True}]])
@@ -153,56 +263,100 @@ with tab1:
         ),
         secondary_y=True
     )
+    fig_gdi.add_hline(
+        y=cp_med, line_dash="dash", line_color="#2ca02c",
+        annotation_text=f"20Y Profit Med ({cp_med:.1f}%)", secondary_y=False
+    )
+    fig_gdi.add_hline(
+        y=lb_med, line_dash="dash", line_color="#1f77b4",
+        annotation_text=f"20Y Labor Med ({lb_med:.1f}%)", annotation_position="bottom right", secondary_y=True
+    )
     fig_gdi.update_layout(height=380, hovermode="x unified")
     fig_gdi.update_yaxes(title_text="Corp Profit Share (%)", secondary_y=False)
     fig_gdi.update_yaxes(title_text="Labor Share (%)", secondary_y=True)
-    st.plotly_chart(fig_gdi, use_container_width=True)
+    st.plotly_chart(fig_gdi, width="stretch")
 
-with tab2:
-    st.subheader("Household Buffer & Debt Strain (Saving Rate vs. Debt Service)")
-    fig_cons = go.Figure()
-    fig_cons.add_trace(go.Scatter(
-        x=plot_df.index, y=plot_df["Personal_Saving_Rate"],
-        name="Personal Saving Rate (%)", connectgaps=True
-    ))
-    fig_cons.add_trace(go.Scatter(
-        x=plot_df.index, y=plot_df["Consumer_Debt_Service"],
-        name="Debt Service / Disposable Income (%)", connectgaps=True
-    ))
-    fig_cons.update_layout(height=380, hovermode="x unified", yaxis_title="Percent (%)")
-    st.plotly_chart(fig_cons, use_container_width=True)
+    col_left, col_right = st.columns(2)
+    with col_left:
+        st.subheader("Consumer Buffer vs. Debt Service")
+        fig_cons = go.Figure()
+        fig_cons.add_trace(go.Scatter(
+            x=plot_df.index, y=plot_df["Personal_Saving_Rate"],
+            name="Personal Saving Rate (%)", line=dict(color="#1f77b4"), connectgaps=True
+        ))
+        fig_cons.add_trace(go.Scatter(
+            x=plot_df.index, y=plot_df["Consumer_Debt_Service"],
+            name="Debt Service (% Disp. Income)", line=dict(color="#ff7f0e"), connectgaps=True
+        ))
+        fig_cons.add_hline(
+            y=6.0, line_dash="dash", line_color="#d62728",
+            annotation_text="6.0% Historical Buffer Floor"
+        )
+        fig_cons.update_layout(height=360, hovermode="x unified", yaxis_title="Percent (%)")
+        st.plotly_chart(fig_cons, width="stretch")
 
-    st.subheader("Median Usual Weekly Real Earnings (1982-84 CPI Adjusted $)")
-    fig_wages = go.Figure()
-    fig_wages.add_trace(go.Scatter(
-        x=plot_df.index, y=plot_df["Real_Weekly_Earnings"],
-        name="Real Weekly Earnings ($)", line=dict(color="#9467bd"), connectgaps=True
-    ))
-    fig_wages.update_layout(height=350, hovermode="x unified", yaxis_title="Constant Dollars ($)")
-    st.plotly_chart(fig_wages, use_container_width=True)
+    with col_right:
+        st.subheader("Federal Surplus / Deficit (% of GDP)")
+        fig_fiscal = go.Figure()
+        fiscal_clean = plot_df.dropna(subset=["Fed_Surplus_Deficit_GDP"])
+        fig_fiscal.add_trace(go.Bar(
+            x=fiscal_clean.index, y=fiscal_clean["Fed_Surplus_Deficit_GDP"],
+            name="Federal Surplus/Deficit (% GDP)", marker_color="#d62728"
+        ))
+        fig_fiscal.add_hline(
+            y=-3.5, line_dash="dash", line_color="gray",
+            annotation_text="-3.5% Pre-2020 Deficit Norm"
+        )
+        fig_fiscal.update_layout(height=360, hovermode="x unified", yaxis_title="Percent of GDP (%)")
+        st.plotly_chart(fig_fiscal, width="stretch")
 
-with tab3:
-    st.subheader("Nonresidential Fixed Investment (Capex) vs. Corporate Net Cash Flow")
-    fig_capex = go.Figure()
-    fig_capex.add_trace(go.Scatter(
-        x=plot_df.index, y=plot_df["Nonres_Fixed_Inv"],
-        name="Nonres Fixed Investment ($B)", connectgaps=True
-    ))
-    fig_capex.add_trace(go.Scatter(
-        x=plot_df.index, y=plot_df["Corp_Net_Cash_Flow"],
-        name="Corporate Net Cash Flow ($B)", connectgaps=True
-    ))
-    fig_capex.update_layout(height=380, hovermode="x unified", yaxis_title="Billions of Dollars ($)")
-    st.plotly_chart(fig_capex, use_container_width=True)
+# --- PILLAR 4: PHYSICAL BOTTLENECK & INFLATION ---
+with tab4:
+    st.info(
+        "**Thesis Context:** Physical supply constraints, commodity spikes, or sticky inflation expectations force real yields higher "
+        "and prevent the Fed from cutting rates to rescue multiples if growth slows."
+    )
 
-    st.subheader("Federal Surplus / Deficit (% of GDP)")
-    fig_fiscal = go.Figure()
-    fig_fiscal.add_trace(go.Bar(
-        x=plot_df.dropna(subset=["Fed_Surplus_Deficit_GDP"]).index,
-        y=plot_df["Fed_Surplus_Deficit_GDP"].dropna(),
-        name="Federal Surplus/Deficit (% GDP)",
-        marker_color="#d62728"
+    st.subheader("10-Year Inflation Breakeven, Real Yield & Term Premium")
+    fig_rates = go.Figure()
+    fig_rates.add_trace(go.Scatter(
+        x=plot_df.index, y=plot_df["Breakeven_10Y"],
+        name="10Y Breakeven (%)", line=dict(color="#1f77b4"), connectgaps=True
     ))
-    fig_fiscal.add_hline(y=0, line_color="gray")
-    fig_fiscal.update_layout(height=350, hovermode="x unified", yaxis_title="Percent of GDP (%)")
-    st.plotly_chart(fig_fiscal, use_container_width=True)
+    fig_rates.add_trace(go.Scatter(
+        x=plot_df.index, y=plot_df["Real_Yield_10Y"],
+        name="10Y Real Yield (%)", line=dict(color="#d62728"), connectgaps=True
+    ))
+    fig_rates.add_trace(go.Scatter(
+        x=plot_df.index, y=plot_df["Term_Premium_10Y"],
+        name="10Y Term Premium (%)", line=dict(color="#7f7f7f", dash="dot"), connectgaps=True
+    ))
+    fig_rates.add_hline(y=2.0, line_dash="dash", line_color="#2ca02c", annotation_text="2.0% Fed Target / Real Hurdle")
+    fig_rates.add_hline(y=0.0, line_dash="dot", line_color="gray")
+    fig_rates.update_layout(height=380, hovermode="x unified", yaxis_title="Percent (%)")
+    st.plotly_chart(fig_rates, width="stretch")
+
+    st.subheader("Industrial Capacity Utilization (%) vs. PPI All Commodities Index")
+    fig_phys = make_subplots(specs=[[{"secondary_y": True}]])
+    fig_phys.add_trace(
+        go.Scatter(
+            x=plot_df.index, y=plot_df["Capacity_Utilization"],
+            name="Capacity Utilization (%)", line=dict(color="#ff7f0e"), connectgaps=True
+        ),
+        secondary_y=False
+    )
+    fig_phys.add_trace(
+        go.Scatter(
+            x=plot_df.index, y=plot_df["PPI_Commodities"],
+            name="PPI Commodities (Index)", line=dict(color="#9467bd", dash="dot"), connectgaps=True
+        ),
+        secondary_y=True
+    )
+    fig_phys.add_hline(
+        y=80.0, line_dash="dash", line_color="#d62728",
+        annotation_text="80.0% Bottleneck Threshold", secondary_y=False
+    )
+    fig_phys.update_layout(height=380, hovermode="x unified")
+    fig_phys.update_yaxes(title_text="Capacity Utilization (%)", secondary_y=False)
+    fig_phys.update_yaxes(title_text="PPI Index", secondary_y=True)
+    st.plotly_chart(fig_phys, width="stretch")
