@@ -15,36 +15,85 @@ def load_cached_data():
 
 df = load_cached_data()
 
-# Helper function to get the latest non-NaN value AND its exact release date
-def get_latest_valid(series):
+# Helper function to get the latest non-NaN value, exact date, and post-2005 median
+def get_metric_stats(series):
     clean = series.dropna()
-    return clean.iloc[-1], clean.index[-1].strftime("%Y-%m-%d")
+    return clean.iloc[-1], clean.index[-1].strftime("%Y-%m-%d"), clean.median()
 
-# Extract latest readings and exact dates
-be_val, be_date = get_latest_valid(df["Breakeven_10Y"])
-tp_val, tp_date = get_latest_valid(df["Term_Premium_10Y"])
-cp_val, cp_date = get_latest_valid(df["Corp_Profit_Share_Pct"])
-lb_val, lb_date = get_latest_valid(df["Labor_Share_GDI_Pct"])
+# Extract latest readings, dates, and historical medians
+cp_val, cp_date, cp_med = get_metric_stats(df["Corp_Profit_Share_Pct"])
+lb_val, lb_date, lb_med = get_metric_stats(df["Labor_Share_GDI_Pct"])
+ry_val, ry_date, _      = get_metric_stats(df["Real_Yield_10Y"])
+be_val, be_date, _      = get_metric_stats(df["Breakeven_10Y"])
 
-ps_val, ps_date = get_latest_valid(df["Personal_Saving_Rate"])
-ds_val, ds_date = get_latest_valid(df["Consumer_Debt_Service"])
-rw_val, rw_date = get_latest_valid(df["Real_Weekly_Earnings"])
-cx_val, cx_date = get_latest_valid(df["Capex_to_CashFlow_Pct"])
+cx_val, cx_date, _      = get_metric_stats(df["Capex_to_CashFlow_Pct"])
+ps_val, ps_date, _      = get_metric_stats(df["Personal_Saving_Rate"])
+hy_val, hy_date, _      = get_metric_stats(df["HY_Credit_Spread"])
+cc_val, cc_date, _      = get_metric_stats(df["CCC_to_HY_Ratio"])
 
-# 3. Top KPI Cards: Row 1 (Rates & GDI Split)
+# 3. Top KPI Cards: Row 1 (Regime, Distribution & Hurdle Rate)
 row1 = st.columns(4)
-row1[0].metric("10Y Breakeven Inflation", f"{be_val:.2f}%", f"As of {be_date}", delta_color="off")
-row1[1].metric("10Y Term Premium", f"{tp_val:.2f}%", f"As of {tp_date}", delta_color="off")
-row1[2].metric("Corp Profits / GDI", f"{cp_val:.2f}%", f"Qtr ({cp_date})", delta_color="off")
-row1[3].metric("Labor Comp / GDI", f"{lb_val:.2f}%", f"Qtr ({lb_date})", delta_color="off")
+row1[0].metric(
+    label="Corp Profits / GDI",
+    value=f"{cp_val:.2f}%",
+    delta=f"{cp_val - cp_med:+.2f}% vs 20Y med ({cp_med:.1f}%)",
+    delta_color="off",
+    help=f"Latest Qtr: {cp_date} | Benchmark: Post-2005 median ({cp_med:.2f}%)"
+)
+row1[1].metric(
+    label="Labor Comp / GDI",
+    value=f"{lb_val:.2f}%",
+    delta=f"{lb_val - lb_med:+.2f}% vs 20Y med ({lb_med:.1f}%)",
+    delta_color="off",
+    help=f"Latest Qtr: {lb_date} | Benchmark: Post-2005 median ({lb_med:.2f}%)"
+)
+row1[2].metric(
+    label="Real 10Y Yield",
+    value=f"{ry_val:.2f}%",
+    delta=f"{ry_val - 2.00:+.2f}% vs 2.0% hurdle",
+    delta_color="inverse",
+    help=f"As of {ry_date} | Benchmark: 2.00% real cost-of-capital hurdle (red above)"
+)
+row1[3].metric(
+    label="10Y Breakeven",
+    value=f"{be_val:.2f}%",
+    delta=f"{be_val - 2.00:+.2f}% vs 2.0% target",
+    delta_color="off" if 1.80 <= be_val <= 2.30 else "inverse",
+    help=f"As of {be_date} | Benchmark: 2.00% Fed target (neutral gray within 1.8%–2.3%)"
+)
 
-# Top KPI Cards: Row 2 (Consumer & Capex Tripwires)
+# Top KPI Cards: Row 2 (Gravity & Exhaustion Tripwires)
 row2 = st.columns(4)
-row2[0].metric("Personal Saving Rate", f"{ps_val:.1f}%", f"Mo ({ps_date})", delta_color="off")
-row2[1].metric("Consumer Debt Service", f"{ds_val:.2f}%", f"Qtr ({ds_date})", delta_color="off")
-row2[2].metric("Real Weekly Earnings", f"${rw_val:.0f}", f"Qtr ({rw_date})", delta_color="off")
-row2[3].metric("Capex / Net Cash Flow", f"{cx_val:.1f}%", f"Qtr ({cx_date})", delta_color="off")
+row2[0].metric(
+    label="Capex / Net Cash Flow",
+    value=f"{cx_val:.1f}%",
+    delta=f"{cx_val - 100.0:+.1f}% vs 100% self-funded",
+    delta_color="inverse",
+    help=f"Latest Qtr: {cx_date} | Benchmark: 100.0% internal cash-flow ceiling (red above)"
+)
+row2[1].metric(
+    label="Personal Saving Rate",
+    value=f"{ps_val:.1f}%",
+    delta=f"{ps_val - 6.0:+.1f}% vs 6.0% floor",
+    delta_color="normal",
+    help=f"Latest Mo: {ps_date} | Benchmark: 6.0% pre-2020 consumer buffer floor (red below)"
+)
+row2[2].metric(
+    label="HY Credit Spread",
+    value=f"{hy_val:.2f}%",
+    delta=f"{hy_val - 4.00:+.2f}% vs 4.0% stress line",
+    delta_color="inverse",
+    help=f"As of {hy_date} | Benchmark: 4.00% high-yield stress threshold (red above)"
+)
+row2[3].metric(
+    label="CCC / HY Distress Ratio",
+    value=f"{cc_val:.2f}x",
+    delta=f"{cc_val - 3.50:+.2f}x vs 3.50x bifurcation",
+    delta_color="inverse",
+    help=f"As of {cc_date} | Benchmark: 3.50x lower-tier distress bifurcation (red above)"
+)
 
+st.divider()
 st.divider()
 
 # 4. Interactive Timeframe Filter
