@@ -25,6 +25,8 @@ FRED_SERIES = {
 
     # Phase 1 Completion: Credit, Curve & High-Frequency Labor
     "HY_Credit_Spread": "BAMLH0A0HYM2",       # Daily (%)
+    "CCC_Credit_Spread": "BAMLH0A3HYC",       # Daily (%)
+    "IG_Credit_Spread": "BAMLC0A0CM",         # Daily (%)
     "Financial_Conditions": "NFCI",           # Weekly (Index)
     "Treasury_10Y": "DGS10",                  # Daily (%)
     "Yield_Curve_10Y2Y": "T10Y2Y",            # Daily (%)
@@ -52,6 +54,15 @@ def fetch_macro_mvp_data(start_date="2005-01-01"):
     df = pd.DataFrame(series_dict)
     df.index = pd.to_datetime(df.index)
     df = df.sort_index()
+
+    # 1. Forward-fill mixed frequencies (Quarterly/Monthly/Weekly -> Daily)
+    #    and bridge any T+1 reporting lag on BAML* credit spreads
+    df = df.ffill()
+
+    # 2. Compute derived credit-stress ratios (post-ffill)
+    if {"HY_Credit_Spread", "IG_Credit_Spread", "CCC_Credit_Spread"}.issubset(df.columns):
+        df["HY_IG_Spread_Diff"] = df["HY_Credit_Spread"] - df["IG_Credit_Spread"]
+        df["CCC_to_HY_Ratio"] = df["CCC_Credit_Spread"] / df["HY_Credit_Spread"]
     
     # --- Pillar 1 & 2: Cash Flow Conversion & Corporate Margins (Quarterly) ---
     df["Corp_Profit_Share_Pct"] = (df["Corp_Profits"] / df["GDI"]) * 100
