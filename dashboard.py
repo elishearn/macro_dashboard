@@ -164,35 +164,77 @@ with tab1:
     fig_spx.update_yaxes(title_text="% Diff", row=2, col=1)
     st.plotly_chart(fig_spx, width="stretch")
 
-    st.subheader("Shiller CAPE vs. Excess CAPE Yield (CAPE Earnings Yield minus 10Y Real Yield)")
-    cape_med = df["Shiller_CAPE"].dropna().median()
-    fig_cape = make_subplots(specs=[[{"secondary_y": True}]])
-    cape_clean = plot_df.dropna(subset=["Shiller_CAPE"])
-    fig_cape.add_trace(
-        go.Scatter(x=cape_clean.index, y=cape_clean["Shiller_CAPE"], name="Shiller CAPE (x)", line=dict(color="#9467bd")),
-        secondary_y=False
-    )
-    fig_cape.add_trace(
-        go.Scatter(
-            x=cape_clean.index, y=cape_clean["Excess_CAPE_Yield_Pct"],
-            name="Excess CAPE Yield (%)", line=dict(color="#17becf", dash="dot")
-        ),
-        secondary_y=True
-    )
-    fig_cape.add_hline(
-        y=cape_med, line_dash="dash", line_color="gray",
-        annotation_text=f"Post-2005 CAPE Med ({cape_med:.1f}x)", secondary_y=False
-    )
-    fig_cape.add_hline(
-        y=1.5, line_dash="dot", line_color="#d62728",
-        annotation_text="1.5% Thin Equity Risk Cushion", annotation_position="bottom right", secondary_y=True
-    )
-    fig_cape.update_layout(height=380, hovermode="x unified")
-    fig_cape.update_yaxes(title_text="Shiller CAPE (x)", secondary_y=False)
-    fig_cape.update_yaxes(title_text="Excess CAPE Yield (%)", secondary_y=True)
-    st.plotly_chart(fig_cape, width="stretch")
+st.subheader("Shiller CAPE vs. Excess CAPE Yield (CAPE Earnings Yield minus 10Y Real Yield)")
+cape_med = df["Shiller_CAPE"].dropna().median()
+fig_cape = make_subplots(specs=[[{"secondary_y": True}]])
+cape_clean = plot_df.dropna(subset=["Shiller_CAPE"])
 
-    st.divider()
+fig_cape.add_trace(
+    go.Scatter(
+        x=cape_clean.index,
+        y=cape_clean["Shiller_CAPE"],
+        name="Shiller CAPE (x)",
+        line=dict(color="#9467bd", width=2),
+        hovertemplate="<b>Shiller CAPE:</b> %{y:.1f}x<extra></extra>",
+    ),
+    secondary_y=False,
+)
+
+fig_cape.add_trace(
+    go.Scatter(
+        x=cape_clean.index,
+        y=cape_clean["Excess_CAPE_Yield_Pct"],
+        name="Excess CAPE Yield (%)",
+        line=dict(color="#17becf", dash="dot", width=2),
+        customdata=cape_clean[["CAPE_Earnings_Yield_Pct", "Real_Yield_10Y"]],
+        hovertemplate=(
+            "<b>Excess CAPE Yield:</b> %{y:.2f}%<br>"
+            "CAPE Earnings Yield: %{customdata[0]:.2f}%<br>"
+            "10Y Real Yield: %{customdata[1]:.2f}%<extra></extra>"
+        ),
+    ),
+    secondary_y=True,
+)
+
+# Release 0-anchor on left axis & standardize ticks on right axis
+fig_cape.update_yaxes(
+    title_text="Shiller CAPE (x)",
+    secondary_y=False,
+    rangemode="normal",
+    autorange=True,
+)
+fig_cape.update_yaxes(
+    title_text="Excess CAPE Yield (%)",
+    secondary_y=True,
+    rangemode="normal",
+    autorange=True,
+    showgrid=False,
+    dtick=1.0,
+)
+
+fig_cape.add_hline(
+    y=cape_med,
+    line_dash="dash",
+    line_color="gray",
+    annotation_text=f"Post-2005 CAPE Med ({cape_med:.1f}x)",
+    annotation_position="top left",
+    secondary_y=False,
+)
+fig_cape.add_hline(
+    y=1.5,
+    line_dash="dot",
+    line_color="#d62728",
+    annotation_text="1.5% Thin Equity Risk Cushion",
+    annotation_position="top right",
+    annotation_font_color="#d62728",
+    secondary_y=True,
+)
+fig_cape.update_layout(height=380, hovermode="x unified")
+fig_cape.update_yaxes(title_text="Shiller CAPE (x)", secondary_y=False)
+fig_cape.update_yaxes(title_text="Excess CAPE Yield (%)", secondary_y=True)
+st.plotly_chart(fig_cape, width="stretch")
+
+st.divider()
 col_head, col_opt = st.columns([3, 1])
 with col_head:
     st.subheader("DBMF Trend-Following Positioning (Futures Sleeve)")
