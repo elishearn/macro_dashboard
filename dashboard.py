@@ -165,6 +165,15 @@ with tab1:
     st.plotly_chart(fig_spx, width="stretch")
 
 st.subheader("Shiller CAPE vs. Excess CAPE Yield (CAPE Earnings Yield minus 10Y Real Yield)")
+# Pull latest non-null values for the live decomposition subtitle
+latest_cape_yield = df["CAPE_Earnings_Yield_Pct"].dropna().iloc[-1]
+latest_real_10y = df["Real_Yield_10Y"].dropna().iloc[-1]
+latest_ecy = latest_cape_yield - latest_real_10y
+st.markdown(
+    f"**Current Decomposition:** CAPE Earnings Yield **{latest_cape_yield:.2f}%** "
+    f"− 10Y Real Yield **{latest_real_10y:.2f}%** "
+    f"= Excess CAPE Yield **{latest_ecy:+.2f}%**"
+)
 cape_med = df["Shiller_CAPE"].dropna().median()
 fig_cape = make_subplots(specs=[[{"secondary_y": True}]])
 cape_clean = plot_df.dropna(subset=["Shiller_CAPE"])
