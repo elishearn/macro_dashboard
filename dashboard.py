@@ -76,9 +76,9 @@ row2 = st.columns(4)
 row2[0].metric(
     label="Capex / Net Cash Flow",
     value=f"{cx_val:.1f}%",
-    delta=f"{cx_val - 100.0:+.1f}% vs 100% self-funded",
+    delta=f"{cx_val - 115.0:+.1f}% vs 115% norm (110–120%)",
     delta_color="inverse",
-    help=f"Latest Qtr: {cx_date} | Benchmark: 100.0% internal cash-flow ceiling (red above)"
+    help=f"Latest Qtr: {cx_date} | Normal expansion band: 110%–120% (below 100% = cash surplus; above 120% = rising external credit dependence)"
 )
 row2[1].metric(
     label="Personal Saving Rate",
@@ -282,12 +282,43 @@ with tab2:
         x=plot_df.index, y=plot_df["Capex_to_CashFlow_Pct"],
         name="Capex / Net Cash Flow (%)", line=dict(color="#1f77b4", width=2.5), connectgaps=True
     ))
-    fig_cx.add_hline(
-        y=100.0, line_dash="dash", line_color="#d62728",
-        annotation_text="100% Self-Funded Ceiling (External Funding Required Above)"
+    # Shaded normal operating band (110% - 120%)
+    fig_cx.add_hrect(
+        y0=110,
+        y1=120,
+        fillcolor="rgba(128, 128, 128, 0.14)",
+        line_width=0,
+        annotation_text="Normal Expansion Band (110%–120%)",
+        annotation_position="top left",
+        annotation_font_color="gray",
     )
-    fig_cx.update_layout(height=380, hovermode="x unified", yaxis_title="Percent of Net Cash Flow (%)")
+
+    # Neutral 100% reference line (cash-flow self-funded threshold)
+    fig_cx.add_hline(
+        y=100,
+        line_dash="dot",
+        line_color="gray",
+        annotation_text="100% Self-Funded Line (Cash Surplus Below)",
+        annotation_position="bottom right",
+        annotation_font_color="gray",
+    )
+    
+    fig_cx.update_layout(
+            height=380,
+            hovermode="x unified",
+            yaxis_title="Percent of Net Cash Flow (%)",
+            yaxis=dict(range=[85, 135]),
+        )
     st.plotly_chart(fig_cx, width="stretch")
+    with st.expander("Analytical Breadcrumbs: Interpreting Capex Intensity & Credit Tripwires", expanded=False):
+        st.markdown(
+            """
+            * **Baseline Context (~110%–120%):** Under normal post-2010 conditions, aggregate Private Nonresidential Fixed Investment (`PNFI`) runs ~10%–18% above Corporate Net Cash Flow (`CNCF`), meaning businesses routinely tap modest external funding for growth CapEx.
+            * **Q4 2017 Spike (~180%):** One-time accounting artifact from the Tax Cuts and Jobs Act (TCJA) deemed repatriation tax temporarily depressing `CNCF`—not a credit blowout.
+            * **Cash-Funded vs. Debt-Fueled Regime:** Unlike late-cycle credit bubbles (1999–2000 or 2006–2007, when `PNFI / CNCF` surged above 125%–140%), the current AI/infrastructure CapEx boom has remained tethered to internal cash generation (even dipping below 100% into net cash surplus in early 2026).
+            * **The Minsky Tripwire to Watch:** Because `PNFI` and `CNCF` are economy-wide aggregates, mega-cap hyperscaler free cash flow can mask rising leverage among second-tier borrowers. Watch for `PNFI / CNCF` breaking decisively above **120%** *at the same time* that `HY_IG_Spread_Diff` or `CCC_to_HY_Ratio` widens—that signals the shift from self-funded CapEx to balance-sheet fragility.
+            """
+        )
 
     st.subheader("Credit Market Stress: HY & IG Spreads vs. CCC-to-HY Distress Ratio (Rolling 3Y FRED Window)")
     credit_clean = plot_df.dropna(subset=["HY_Credit_Spread", "CCC_to_HY_Ratio"])
