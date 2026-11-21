@@ -324,7 +324,7 @@ with tab2:
     credit_clean = plot_df.dropna(subset=["HY_Credit_Spread", "CCC_to_HY_Ratio"])
     fig_cred = make_subplots(specs=[[{"secondary_y": True}]])
     fig_cred.add_trace(
-        go.Scatter(x=credit_clean.index, y=credit_clean["HY_Credit_Spread"], name="HY OAS (%)", line=dict(color="#ff7f0e")),
+        go.Scatter(x=credit_clean.index, y=credit_clean["HY_Credit_Spread"], name="HY OAS (%)", line=dict(color="#1f77b4")),
         secondary_y=False
     )
     fig_cred.add_trace(
@@ -338,18 +338,56 @@ with tab2:
         ),
         secondary_y=True
     )
+    fig_cred.update_yaxes(title_text="OAS Spread (%)", secondary_y=False, dtick=1.0)
+    fig_cred.update_yaxes(title_text="CCC / HY Multiple (x)", secondary_y=True, showgrid=False, dtick=0.25)
+
     fig_cred.add_hline(
-        y=4.0, line_dash="dash", line_color="#ff7f0e",
-        annotation_text="4.0% HY Stress Line", secondary_y=False
+        y=4.0,
+        line_dash="dash",
+        line_color="#1f77b4",
+        annotation_text="4.0% HY Stress Line",
+        annotation_position="top left",
+        annotation_font_color="#1f77b4",
+        secondary_y=False,
     )
     fig_cred.add_hline(
-        y=3.5, line_dash="dash", line_color="#d62728",
-        annotation_text="3.50x CCC Bifurcation", annotation_position="bottom right", secondary_y=True
+        y=3.5,
+        line_dash="dash",
+        line_color="#d62728",
+        annotation_text="3.50x CCC Bifurcation",
+        annotation_position="bottom left",
+        annotation_font_color="#d62728",
+        secondary_y=True,
     )
     fig_cred.update_layout(height=380, hovermode="x unified")
-    fig_cred.update_yaxes(title_text="OAS Spread (%)", secondary_y=False)
-    fig_cred.update_yaxes(title_text="CCC / HY Multiple (x)", secondary_y=True)
     st.plotly_chart(fig_cred, width="stretch")
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        with st.container(border=True):
+            st.markdown("#### 1. Broad Credit Plumbing")
+            st.markdown(
+                "**Watch:** `HY OAS` (< 4.0%) & `IG OAS`\n\n"
+                "Measures whether healthy and mid-tier corporations can still roll debt smoothly. "
+                "When `HY OAS` stays **below 4.0%**, equity pullbacks are usually valuation or positioning resets rather than credit freezes."
+            )
+
+    with c2:
+        with st.container(border=True):
+            st.markdown("#### 2. Tail Bifurcation (`CCC / HY`)")
+            st.markdown(
+                "**Watch:** `CCC / HY Ratio` (> 3.50x)\n\n"
+                "Tracks whether the weakest, most leveraged borrowers (`CCC`) are being priced out relative to standard High Yield. "
+                "A rising ratio above **3.50x** signals **bottom-up credit tightening** even while headline HY looks calm."
+            )
+
+    with c3:
+        with st.container(border=True):
+            st.markdown("#### 3. Correction Playbook")
+            st.markdown(
+                "* **HY < 4.0% + CCC/HY > 3.5x:** Early-stage selectivity; avoid weak balance sheets, but no systemic freeze.\n"
+                "* **HY > 4.0% + Widening IG:** Systemic risk-off; validates defensive tilt (`TIPS` / `DBMF` / cash)."
+            )
 
 # --- PILLAR 3: KALECKI-LEVY DEMAND FLOOR ---
 with tab3:
