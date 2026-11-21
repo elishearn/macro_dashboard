@@ -3,7 +3,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import pandas as pd
 from fred_engine import fetch_macro_mvp_data
-from market_engine import fetch_market_data
+from market_engine import fetch_market_data, get_dbmf_holdings
 
 # 1. Configure wide browser layout
 st.set_page_config(page_title="FRED Macro MVP", layout="wide")
@@ -20,6 +20,9 @@ def load_cached_data():
     return combined
 
 df = load_cached_data()
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_cached_dbmf(include_collateral: bool = False):
+    return get_dbmf_holdings(include_collateral=include_collateral)
 
 # Helper function to get the latest non-NaN value, exact date, and post-2005 median
 def get_metric_stats(series):
@@ -188,6 +191,32 @@ with tab1:
     fig_cape.update_yaxes(title_text="Shiller CAPE (x)", secondary_y=False)
     fig_cape.update_yaxes(title_text="Excess CAPE Yield (%)", secondary_y=True)
     st.plotly_chart(fig_cape, width="stretch")
+
+    st.divider()
+col_head, col_opt = st.columns([3, 1])
+with col_head:
+    st.subheader("DBMF Trend-Following Positioning (Futures Sleeve)")
+with col_opt:
+    show_collateral = st.checkbox("Show T-Bill collateral", value=False)
+
+dbmf_df, dbmf_source = load_cached_dbmf(include_collateral=show_collateral)
+
+if not dbmf_df.empty:
+    st.dataframe(
+        dbmf_df,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Weight (%)": st.column_config.NumberColumn(
+                "NAV Weight (%)",
+                format="%+.2f%%",
+                help="Accounting market value / unrealized P&L weight as % of fund NAV (sign indicates Long/Short direction).",
+            ),
+        },
+    )
+    st.caption(f"Source: {dbmf_source} • Sorted by absolute weight")
+else:
+    st.warning(f"DBMF holdings unavailable ({dbmf_source}).")
 
 # --- PILLAR 2: CASH FLOW CONVERSION & CREDIT ---
 with tab2:
