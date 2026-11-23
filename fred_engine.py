@@ -81,14 +81,14 @@ def fetch_macro_mvp_data(start_date="2005-01-01"):
     df["Real_Yield_10Y"] = df["Treasury_10Y"] - df["Breakeven_10Y"]
     
     # YoY % Change on Monthly PPI Commodities (12-month lag on non-null monthly observations)
-    ppi_monthly = df["PPI_Commodities"].dropna()
-    df["PPI_Commodities_YoY"] = ppi_monthly.pct_change(12) * 100
+    ppi_monthly = df["PPI_Commodities"].resample("ME").last().dropna()
+    df["PPI_Commodities_YoY"] = (ppi_monthly.pct_change(12) * 100.0).reindex(df.index, method="ffill")
 
     # Sahm Rule Indicator (3-mo avg UNRATE minus 12-mo low of 3-mo avg)
-    unrate_monthly = df["Unemployment_Rate"].dropna()
+    unrate_monthly = df["Unemployment_Rate"].resample("ME").last().dropna()
     unrate_3m = unrate_monthly.rolling(3).mean()
-    sahm = unrate_3m - unrate_3m.rolling(12).min()
-    df["Sahm_Rule_Indicator"] = sahm
+    sahm_monthly = unrate_3m - unrate_3m.rolling(12).min()
+    df["Sahm_Rule_Indicator"] = sahm_monthly.reindex(df.index, method="ffill")
     
     return df
 
