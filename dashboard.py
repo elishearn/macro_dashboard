@@ -613,10 +613,53 @@ with tab4:
         x=plot_df.index, y=plot_df["Term_Premium_10Y"],
         name="10Y Term Premium (%)", line=dict(color="#7f7f7f", dash="dot"), connectgaps=True
     ))
-    fig_rates.add_hline(y=2.0, line_dash="dash", line_color="#2ca02c", annotation_text="2.0% Fed Target / Real Hurdle")
+    fig_rates.add_hline(
+        y=2.0, line_dash="dash", line_color="#2ca02c",
+        annotation_text="2.0% Fed Target / Real Hurdle",
+        annotation_position="bottom left"
+    )
     fig_rates.add_hline(y=0.0, line_dash="dot", line_color="gray")
-    fig_rates.update_layout(height=380, hovermode="x unified", yaxis_title="Percent (%)")
+    fig_rates.update_layout(
+        height=380,
+        hovermode="x unified",
+        yaxis_title="Percent (%)",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        margin=dict(t=45, b=30),
+    )
     st.plotly_chart(fig_rates, width="stretch")
+
+    # --- Analytical Breadcrumbs: Real Hurdle & Physical Bottleneck Regime ---
+    latest_be = plot_df["Breakeven_10Y"].dropna().iloc[-1]
+    latest_ry = plot_df["Real_Yield_10Y"].dropna().iloc[-1]
+    latest_tp = plot_df["Term_Premium_10Y"].dropna().iloc[-1]
+
+    if latest_ry >= 2.0 and latest_be < 2.5:
+        rates_tag = "🟠 **Restrictive Real Hurdle / Anchored Inflation Expectations:**"
+        rates_note = (
+            f"10Y Real Yield (**{latest_ry:.2f}%**) sits well above the **2.0%** hurdle while 10Y Breakeven (**{latest_be:.2f}%**) "
+            f"remains contained and Term Premium (**{latest_tp:.2f}%**) grinds higher. "
+            "Bond markets are pricing tight real capital costs and fiscal duration supply—not runaway headline inflation."
+        )
+    elif latest_be >= 2.5:
+        rates_tag = "🔴 **Inflation Re-Acceleration Regime:**"
+        rates_note = (
+            f"10Y Breakeven (**{latest_be:.2f}%**) has broken above **2.5%** alongside a **{latest_ry:.2f}%** real yield, "
+            "signaling that upstream cost pressures are passing through into broad inflation expectations—favoring `TIPS` and `GUNR` over long-duration equities."
+        )
+    else:
+        rates_tag = "🟢 **Accommodative Real Rate Regime:**"
+        rates_note = (
+            f"10Y Real Yield (**{latest_ry:.2f}%**) below the **2.0%** hurdle with anchored breakevens (**{latest_be:.2f}%**) "
+            "supports duration and growth-equity multiples."
+        )
+
+    st.caption(
+        f"{rates_tag} {rates_note}\n\n"
+        "⛏️ **Why `PPIACO` vs. Copper Diverges (Picks & Shovels Check):** A rising `PPIACO` index while Industrial Capacity Utilization stays below **80%** "
+        "and copper lags reflects **localized grid, electrical equipment, and intermediate bottlenecks**—not broad industrial overheating. "
+        "Wait for **Capacity Utilization > 80%**, **10Y Breakeven > 2.5%**, and upstream resource relative strength (`GUNR` / copper) "
+        "before concluding raw commodity producers are capturing the rents."
+    )
 
     st.subheader("Industrial Capacity Utilization (%) vs. PPI All Commodities Index")
     fig_phys = make_subplots(specs=[[{"secondary_y": True}]])
