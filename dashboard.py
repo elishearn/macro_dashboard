@@ -547,6 +547,50 @@ with tab3:
         )
         fig_fiscal.update_layout(height=360, hovermode="x unified", yaxis_title="Percent of GDP (%)")
         st.plotly_chart(fig_fiscal, width="stretch")
+    # --- Analytical Breadcrumbs: Consumer Buffer vs. Fiscal Prop ---
+    latest_psav = plot_df["Personal_Saving_Rate"].dropna().iloc[-1]
+    latest_cdsp = plot_df["Consumer_Debt_Service"].dropna().iloc[-1]
+    latest_def = plot_df["Fed_Surplus_Deficit_GDP"].dropna().iloc[-1]  # Negative = deficit (% of GDP)
+    cushion_ratio = latest_psav / latest_cdsp if latest_cdsp > 0 else 0.0
+
+    if latest_psav < 4.5:
+        sav_tag = "🔴 **Depleted Saving Buffer (Liquidity Trap Zone):**"
+        sav_note = (
+            f"Personal saving sits at **{latest_psav:.1f}%** (well below your **6.0%** historical buffer floor), "
+            f"putting the Consumer Cushion Ratio (`PSAVERT / CDSP`) at **{cushion_ratio:.2f}x** against **{latest_cdsp:.1f}%** debt service. "
+            "With mortgage rate lock-in freezing housing turnover and making home equity extraction prohibitively expensive, "
+            "households lack their traditional housing liquidity buffer—leaving aggregate demand directly exposed to any labor market softening."
+        )
+    elif latest_psav < 6.0:
+        sav_tag = "🟡 **Sub-Floor Saving Buffer:**"
+        sav_note = (
+            f"Personal saving at **{latest_psav:.1f}%** sits below the **6.0%** historical floor "
+            f"(Consumer Cushion Ratio: **{cushion_ratio:.2f}x** vs. **{latest_cdsp:.1f}%** debt service), leaving thin margin for error while housing equity remains locked up."
+        )
+    else:
+        sav_tag = "🟢 **Healthy Household Buffer:**"
+        sav_note = (
+            f"Personal saving at **{latest_psav:.1f}%** clears the **6.0%** historical buffer floor "
+            f"(Consumer Cushion Ratio: **{cushion_ratio:.2f}x**), providing a solid shock absorber despite housing lock-in."
+        )
+
+    if latest_def <= -5.0:
+        def_note = (
+            f"Meanwhile, the federal deficit at **{abs(latest_def):.1f}% of GDP** (well wider than the **3.5%** pre-2020 norm) "
+            "continues to act as a massive Kalecki-Levy income floor—replacing missing household saving with public-sector net injections."
+        )
+    else:
+        def_note = (
+            f"With the federal deficit narrower at **{abs(latest_def):.1f}% of GDP** (closer to the **3.5%** pre-2020 norm), "
+            "fiscal policy is providing less of an offset to thin household saving buffers."
+        )
+
+    st.caption(
+        f"{sav_tag} {sav_note}\n\n"
+        f"🏛️ **The Kalecki-Levy Offset:** {def_note} "
+        "**What breaks the floor:** If the federal deficit narrows toward the **-3.5%** norm *while* `Personal_Saving_Rate` remains trapped below 6.0% "
+        "and housing equity stays locked, households hit a hard liquidity wall—watch credit card delinquencies (`DRCCLACBS`) and real PCE (`PCEC96`) for the snap."
+    )
 
 # --- PILLAR 4: PHYSICAL BOTTLENECK & INFLATION ---
 with tab4:
