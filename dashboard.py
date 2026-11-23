@@ -388,6 +388,31 @@ with tab2:
                 "* **HY < 4.0% + CCC/HY > 3.5x:** Early-stage selectivity; avoid weak balance sheets, but no systemic freeze.\n"
                 "* **HY > 4.0% + Widening IG:** Systemic risk-off; validates defensive tilt (`TIPS` / `DBMF` / cash)."
             )
+    
+    # --- Live SLOOS C&I Lending Standards Readout ---
+    if "SLOOS_CI_Tightening" in plot_df.columns and not plot_df["SLOOS_CI_Tightening"].dropna().empty:
+        latest_sloos = plot_df["SLOOS_CI_Tightening"].dropna().iloc[-1]
+
+        if latest_sloos > 20.0:
+            sloos_badge = f"🔴 **Bank Credit Rationing (`SLOOS C&I`: {latest_sloos:+.1f}%):**"
+            sloos_msg = (
+                "Net tightening exceeds the **+20%** credit-crunch threshold—banks are actively restricting commercial loan supply, "
+                "which historically leads CapEx cuts and broader HY spread widening by 1–2 quarters."
+            )
+        elif latest_sloos > 0.0:
+            sloos_badge = f"🟡 **Selective Bank Underwriting (`SLOOS C&I`: {latest_sloos:+.1f}%):**"
+            sloos_msg = (
+                "Banks remain net-tightening on C&I loans—confirming the bottom-up credit selectivity seen in `CCC / HY` "
+                "without yet signaling an acute bank credit freeze."
+            )
+        else:
+            sloos_badge = f"🟢 **Easing Bank Lending Standards (`SLOOS C&I`: {latest_sloos:+.1f}%):**"
+            sloos_msg = (
+                "Banks are net-easing C&I loan standards—keeping commercial credit channels open despite elevated Treasury yields."
+            )
+
+        with st.container(border=True):
+            st.markdown(f"🏦 {sloos_badge} {sloos_msg}")
 
 # --- PILLAR 3: KALECKI-LEVY DEMAND FLOOR ---
 with tab3:
