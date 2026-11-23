@@ -33,6 +33,7 @@ FRED_SERIES = {
     "Initial_Claims": "ICSA",                 # Weekly (Persons)
     "Unemployment_Rate": "UNRATE",            # Monthly (%)
     "Real_PCE": "PCEC96",                     # Monthly (Chained 2017 $)
+    "SLOOS_CI_Tightening": "DRTSCILM",  # Quarterly: Net % of domestic banks tightening C&I loan standards
 
     # Physical Bottleneck & Fiscal Frequency Polish
     "PPI_Commodities": "PPIACO",              # Monthly (Index)
