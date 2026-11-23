@@ -398,32 +398,121 @@ with tab3:
 
     st.subheader("GDI Split: Corporate Profits vs. Employee Compensation (% of GDI)")
     fig_gdi = make_subplots(specs=[[{"secondary_y": True}]])
+
     fig_gdi.add_trace(
         go.Scatter(
-            x=plot_df.index, y=plot_df["Corp_Profit_Share_Pct"],
-            name="Corp Profits / GDI (%)", line=dict(color="#2ca02c"), connectgaps=True
+            x=plot_df.index,
+            y=plot_df["Corp_Profit_Share_Pct"],
+            name="Corp Profits / GDI (%)",
+            line=dict(color="#2ca02c", width=2.2),
+            connectgaps=True,
         ),
-        secondary_y=False
+        secondary_y=False,
     )
     fig_gdi.add_trace(
         go.Scatter(
-            x=plot_df.index, y=plot_df["Labor_Share_GDI_Pct"],
-            name="Employee Comp / GDI (%)", line=dict(color="#1f77b4", dash="dot"), connectgaps=True
+            x=plot_df.index,
+            y=plot_df["Labor_Share_GDI_Pct"],
+            name="Employee Comp / GDI (%)",
+            line=dict(color="#1f77b4", dash="dot", width=2),
+            connectgaps=True,
         ),
-        secondary_y=True
+        secondary_y=True,
     )
-    fig_gdi.add_hline(
-        y=cp_med, line_dash="dash", line_color="#2ca02c",
-        annotation_text=f"20Y Profit Med ({cp_med:.1f}%)", secondary_y=False
+
+    # Explicit median lines + annotations pinned to their true y-axes (avoids add_hline secondary_y bug)
+    fig_gdi.add_shape(
+        type="line",
+        xref="paper", x0=0, x1=1,
+        yref="y", y0=cp_med, y1=cp_med,
+        line=dict(color="#2ca02c", dash="dash", width=1.2),
     )
-    fig_gdi.add_hline(
-        y=lb_med, line_dash="dash", line_color="#1f77b4",
-        annotation_text=f"20Y Labor Med ({lb_med:.1f}%)", annotation_position="bottom right", secondary_y=True
+    fig_gdi.add_annotation(
+        xref="paper", x=0.01, xanchor="left",
+        yref="y", y=cp_med, yanchor="bottom",
+        text=f"20Y Profit Med ({cp_med:.1f}%)",
+        showarrow=False,
+        font=dict(color="#2ca02c", size=11),
     )
-    fig_gdi.update_layout(height=380, hovermode="x unified")
-    fig_gdi.update_yaxes(title_text="Corp Profit Share (%)", secondary_y=False)
-    fig_gdi.update_yaxes(title_text="Labor Share (%)", secondary_y=True)
+
+    fig_gdi.add_shape(
+        type="line",
+        xref="paper", x0=0, x1=1,
+        yref="y2", y0=lb_med, y1=lb_med,
+        line=dict(color="#1f77b4", dash="dash", width=1.2),
+    )
+    fig_gdi.add_annotation(
+        xref="paper", x=0.01, xanchor="left",
+        yref="y2", y=lb_med, yanchor="top",
+        text=f"20Y Labor Med ({lb_med:.1f}%)",
+        showarrow=False,
+        font=dict(color="#1f77b4", size=11),
+    )
+
+    # Dynamic tight bounds per axis so the ~9% -> ~13% profit shift uses the full canvas
+    cp_s = pd.concat([plot_df["Corp_Profit_Share_Pct"].dropna(), pd.Series([cp_med])])
+    lb_s = pd.concat([plot_df["Labor_Share_GDI_Pct"].dropna(), pd.Series([lb_med])])
+
+    cp_pad = max((cp_s.max() - cp_s.min()) * 0.20, 0.8)
+    lb_pad = max((lb_s.max() - lb_s.min()) * 0.15, 0.8)
+
+    fig_gdi.update_layout(
+        height=380,
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        margin=dict(t=45, b=30),
+    )
+    fig_gdi.update_yaxes(
+        title_text="Corp Profit Share (%)",
+        range=[cp_s.min() - cp_pad, cp_s.max() + cp_pad],
+        title_font=dict(color="#2ca02c"),
+        tickfont=dict(color="#2ca02c"),
+        secondary_y=False,
+    )
+    fig_gdi.update_yaxes(
+        title_text="Labor Share (%)",
+        range=[lb_s.min() - lb_pad, lb_s.max() + lb_pad],
+        title_font=dict(color="#1f77b4"),
+        tickfont=dict(color="#1f77b4"),
+        showgrid=False,
+        secondary_y=True,
+    )
     st.plotly_chart(fig_gdi, width="stretch")
+
+    # Dynamic analytical breadcrumbs grounded in Kalecki-Levy mechanics
+    latest_cp = plot_df["Corp_Profit_Share_Pct"].dropna().iloc[-1]
+    latest_lb = plot_df["Labor_Share_GDI_Pct"].dropna().iloc[-1]
+    cp_spread = latest_cp - cp_med
+    lb_spread = latest_lb - lb_med
+
+    if latest_cp > cp_med + 1.5 and latest_lb < lb_med - 1.5:
+        regime_tag = "🟢 **Elevated Profit Shelf (Capital-Favored Regime):**"
+        thesis_note = (
+            f"Corporate profit share ({latest_cp:.1f}%, **{cp_spread:+.1f} pp** vs. 20Y med) has broken out above its pre-2020 ceiling "
+            f"while labor share ({latest_lb:.1f}%, **{lb_spread:+.1f} pp**) sits near multi-decade lows. "
+            "Per Kalecki-Levy accounting, persistent post-COVID fiscal deficits and low household saving rates keep this shelf elevated—"
+            "helping justify structurally higher equity multiples than 2005–2019 baselines."
+        )
+    elif latest_cp < cp_med - 0.5:
+        regime_tag = "🔴 **Margin Compression Regime:**"
+        thesis_note = (
+            f"Corporate profit share ({latest_cp:.1f}%, **{cp_spread:+.1f} pp** vs. 20Y med) has rolled below its structural median, "
+            "signaling either fiscal impulse contraction, rising net interest drag, or wage/input cost squeeze."
+        )
+    else:
+        regime_tag = "🟡 **Historical Equilibrium Band:**"
+        thesis_note = (
+            f"Corporate profit share ({latest_cp:.1f}%, **{cp_spread:+.1f} pp** vs. 20Y med) and labor share ({latest_lb:.1f}%) "
+            "are tracking near their 20-year norms, offering no structural multiple-expansion tailwind."
+        )
+
+    st.caption(
+        f"{regime_tag} {thesis_note}\n\n"
+        "🧭 **What breaks the ceiling?** Because `CP / GDI` is a slow-moving quarterly ratio, watch your faster tripwires for exhaustion: "
+        "**(1)** Federal deficit contraction (`FYFSGDA188S`) paired with rising household saving (`PSAVERT`), "
+        "**(2)** a widening **Corporate Financing Gap** (`(PNFI - CNCF) / GDP`) if AI/CapEx outpaces cash flow, or "
+        "**(3)** credit spread widening (`BAMLH0A0HYM2`) / consumer debt stress (`CDSP`)."
+    )
 
     col_left, col_right = st.columns(2)
     with col_left:
