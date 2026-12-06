@@ -5,6 +5,10 @@ import pandas as pd
 from fred_engine import fetch_macro_mvp_data
 from market_engine import fetch_market_data, get_dbmf_holdings
 
+def get_latest(series, default=None):
+    clean = series.dropna()
+    return clean.iloc[-1] if not clean.empty else default
+
 # 1. Configure wide browser layout
 st.set_page_config(page_title="FRED Macro MVP", layout="wide")
 st.title("Macro & Structural Profit Regime Dashboard")
@@ -166,14 +170,18 @@ with tab1:
 
     st.subheader("Shiller CAPE vs. Excess CAPE Yield (CAPE Earnings Yield minus 10Y Real Yield)")
     # Pull latest non-null values for the live decomposition subtitle
-    latest_cape_yield = df["CAPE_Earnings_Yield_Pct"].dropna().iloc[-1]
-    latest_real_10y = df["Real_Yield_10Y"].dropna().iloc[-1]
-    latest_ecy = latest_cape_yield - latest_real_10y
-    st.markdown(
-        f"**Current Decomposition:** CAPE Earnings Yield **{latest_cape_yield:.2f}%** "
-        f"− 10Y Real Yield **{latest_real_10y:.2f}%** "
-        f"= Excess CAPE Yield **{latest_ecy:+.2f}%**"
-    )
+    latest_cape_yield = get_latest(df.get("CAPE_Earnings_Yield_Pct", pd.Series(dtype=float)))
+    latest_real_10y = get_latest(df.get("Real_Yield_10Y", pd.Series(dtype=float)))
+
+    if latest_cape_yield is not None and latest_real_10y is not None:
+        latest_ecy = latest_cape_yield - latest_real_10y
+        st.markdown(
+            f"**Current Decomposition:** CAPE Earnings Yield **{latest_cape_yield:.2f}%** "
+            f"- 10Y Real Yield **{latest_real_10y:.2f}%** "
+            f"= Excess CAPE Yield **{latest_ecy:+.2f}%**"
+        )
+    else:
+        st.caption("Shiller CAPE & Excess CAPE Yield data currently unavailable.")
     cape_med = df["Shiller_CAPE"].dropna().median()
     fig_cape = make_subplots(specs=[[{"secondary_y": True}]])
     cape_clean = plot_df.dropna(subset=["Shiller_CAPE"])
