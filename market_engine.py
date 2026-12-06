@@ -33,11 +33,11 @@ def fetch_shiller_cape(start_date="2005-01-01"):
     """Fetches up-to-date monthly Shiller CAPE history from Multpl."""
     print("Downloading current Shiller CAPE series from Multpl...")
     try:
-        tables = pd.read_html(
-            MULTPL_CAPE_URL,
-            storage_options={"User-Agent": "Mozilla/5.0"}
-        )
-        df_cape = tables[0].copy()
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+        resp = requests.get(MULTPL_CAPE_URL, headers=headers, timeout=5)
+        resp.raise_for_status()
+        tables = pd.read_html(io.StringIO(resp.text))
+        df_cape = tables[0].iloc[:, :2].copy()
         df_cape.columns = ["Date", "Shiller_CAPE_Reported"]
         
         df_cape["Date"] = pd.to_datetime(df_cape["Date"])
