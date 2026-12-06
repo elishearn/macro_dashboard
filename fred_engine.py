@@ -1,10 +1,11 @@
 import os
 import pandas as pd
+import streamlit as st
 from dotenv import load_dotenv
 from fredapi import Fred
 
 load_dotenv()
-api_key = os.getenv("FRED_API_KEY")
+api_key = os.getenv("FRED_API_KEY") or st.secrets.get("FRED_API_KEY")
 fred = Fred(api_key=api_key)
 
 FRED_SERIES = {
