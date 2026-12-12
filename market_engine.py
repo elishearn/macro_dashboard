@@ -4,8 +4,8 @@ import io
 from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
+from cape_loader import get_shiller_cape_series
 
-MULTPL_CAPE_URL = "https://www.multpl.com/shiller-pe/table/by-month"
 DBMF_FUND_URL = "https://www.imgp.com/us/fund/US53700T8273-imgp-dbi-managed-futures-strategy-etf/"
 
 def fetch_spx_data(start_date="2005-01-01"):
@@ -29,50 +29,45 @@ def fetch_spx_data(start_date="2005-01-01"):
     
     return df_spx.loc[df_spx.index >= start_date]
 
-def fetch_shiller_cape(start_date="2005-01-01"):
-    """Fetches up-to-date monthly Shiller CAPE history from Multpl."""
-    print("Downloading current Shiller CAPE series from Multpl...")
+def fetch_shiller_cape(start_date="2005-01-01", live_spx_price=None):
+    """Fetches historical monthly Shiller CAPE via cape_loader and scales latest reading to live SPX."""
+    print("Loading Shiller CAPE series via cape_loader...")
     try:
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-        resp = requests.get(MULTPL_CAPE_URL, headers=headers, timeout=5)
-        resp.raise_for_status()
-        tables = pd.read_html(io.StringIO(resp.text))
-        df_cape = tables[0].iloc[:, :2].copy()
-        df_cape.columns = ["Date", "Shiller_CAPE_Reported"]
-        
-        df_cape["Date"] = pd.to_datetime(df_cape["Date"])
-        # Strip any dagger/estimate symbols if present and convert to float
-        df_cape["Shiller_CAPE_Reported"] = (
-            df_cape["Shiller_CAPE_Reported"]
-            .astype(str)
-            .str.replace(r"[^\d.]", "", regex=True)
-        )
-        df_cape["Shiller_CAPE_Reported"] = pd.to_numeric(df_cape["Shiller_CAPE_Reported"], errors="coerce")
-        df_cape = df_cape.dropna().set_index("Date").sort_index()
-        
-        # Normalize index to Month-Start so it aligns cleanly with macro series
-        df_cape.index = df_cape.index.to_period("M").to_timestamp()
-        # Deduplicate in case both a month-start and current-day estimate exist in the same month
+        df_cape, source_status = get_shiller_cape_series(live_spx_price=live_spx_price)
+        print(f"Shiller CAPE loaded from: {source_status}")
+
+        df_cape = df_cape.rename(columns={"CAPE": "Shiller_CAPE_Reported"})
+        df_cape = df_cape[["Date", "Shiller_CAPE_Reported"]].set_index("Date").sort_index()
+
+        # Deduplicate in case live-scaled date falls in the same month as the latest monthly print
         df_cape = df_cape[~df_cape.index.duplicated(keep="last")]
-        
+
         return df_cape.loc[df_cape.index >= start_date]
     except Exception as e:
-        print(f"Warning: Failed to fetch Shiller CAPE from Multpl: {e}")
+        print(f"Warning: Failed to load Shiller CAPE: {e}")
         return pd.DataFrame(columns=["Shiller_CAPE_Reported"])
+
 
 def fetch_market_data(start_date="2005-01-01"):
     """Combines daily SPX/200DMA with live-updated Shiller CAPE."""
     df_spx = fetch_spx_data(start_date=start_date)
-    df_cape = fetch_shiller_cape(start_date=start_date)
-    
+
+    # Grab latest SPX_Close so cape_loader scales the latest monthly CAPE to today's market price
+    latest_spx = None
+    if not df_spx.empty and "SPX_Close" in df_spx.columns:
+        valid_spx = df_spx["SPX_Close"].dropna()
+        if not valid_spx.empty:
+            latest_spx = float(valid_spx.iloc[-1])
+
+    df_cape = fetch_shiller_cape(start_date=start_date, live_spx_price=latest_spx)
+
     df_market = df_spx.join(df_cape, how="outer").sort_index()
-    
+
     # Forward-fill monthly Shiller CAPE onto daily trading dates
     df_market["Shiller_CAPE"] = df_market["Shiller_CAPE_Reported"].ffill()
     df_market["CAPE_Earnings_Yield_Pct"] = (1.0 / df_market["Shiller_CAPE"]) * 100
-    
-    return df_market
 
+    return df_market
 
 def get_dbmf_holdings(include_collateral: bool = False) -> tuple[pd.DataFrame, str]:
     """
