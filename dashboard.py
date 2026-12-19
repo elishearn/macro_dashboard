@@ -10,11 +10,13 @@ def get_latest(series, default=None):
     return clean.iloc[-1] if not clean.empty else default
 
 # 1. Configure wide browser layout
-st.set_page_config(page_title="FRED Macro MVP", layout="wide")
+st.set_page_config(page_title="Macro Conditions", layout="wide")
 st.title("Macro & Structural Profit Regime Dashboard")
 
 view_mode = st.query_params.get("view", "desktop")
 is_mobile = (view_mode == "mobile")
+
+st.caption("v1.2 · Mobile view" if is_mobile else "v1.2")
 
 def render_chart(fig, is_mobile, desktop_height=460, mobile_height=340):
     if is_mobile:
