@@ -16,7 +16,7 @@ st.title("Macro & Structural Profit Regime Dashboard")
 view_mode = st.query_params.get("view", "desktop")
 is_mobile = (view_mode == "mobile")
 
-st.caption("v1.2 · Mobile view" if is_mobile else "v1.2")
+st.caption("v1.2.1 · Mobile view" if is_mobile else "v1.2.1")
 
 def render_chart(fig, is_mobile, desktop_height=460, mobile_height=340):
     if is_mobile:
