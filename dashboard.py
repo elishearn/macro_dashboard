@@ -13,6 +13,9 @@ def get_latest(series, default=None):
 st.set_page_config(page_title="FRED Macro MVP", layout="wide")
 st.title("Macro & Structural Profit Regime Dashboard")
 
+view_mode = st.query_params.get("view", "desktop")
+is_mobile = (view_mode == "mobile")
+
 # 2. Cache data for 1 hour (3600 seconds)
 @st.cache_data(ttl=3600)
 def load_cached_data():
@@ -163,10 +166,23 @@ with tab1:
         row=2, col=1
     )
     fig_spx.add_hline(y=0, line_dash="dash", line_color="#d62728", annotation_text="0% Trend Line", row=2, col=1)
-    fig_spx.update_layout(height=460, hovermode="x unified")
+    if is_mobile:
+        fig_spx.update_layout(
+            height=360,
+            hovermode="x unified",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+            margin=dict(l=10, r=10, t=40, b=20),
+        )
+        fig_spx.update_xaxes(fixedrange=True)
+        fig_spx.update_yaxes(fixedrange=True)
+        plotly_config = {"displayModeBar": False}
+    else:
+        fig_spx.update_layout(height=460, hovermode="x unified")
+        plotly_config = {"displayModeBar": True}
+
     fig_spx.update_yaxes(title_text="Index Level", row=1, col=1)
     fig_spx.update_yaxes(title_text="% Diff", row=2, col=1)
-    st.plotly_chart(fig_spx, width="stretch")
+    st.plotly_chart(fig_spx, width="stretch", config=plotly_config)
 
     st.subheader("Shiller CAPE vs. Excess CAPE Yield (CAPE Earnings Yield minus 10Y Real Yield)")
     # Pull latest non-null values for the live decomposition subtitle
