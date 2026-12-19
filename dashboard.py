@@ -67,7 +67,7 @@ hy_val, hy_date, _      = get_metric_stats(df["HY_Credit_Spread"])
 cc_val, cc_date, _      = get_metric_stats(df["CCC_to_HY_Ratio"])
 
 # 3. Top KPI Cards: Row 1 (Regime, Distribution & Hurdle Rate)
-row1 = st.columns(4)
+row1 = st.columns(2) + st.columns(2) if is_mobile else st.columns(4)
 row1[0].metric(
     label="Corp Profits / GDI",
     value=f"{cp_val:.2f}%",
@@ -98,7 +98,7 @@ row1[3].metric(
 )
 
 # Top KPI Cards: Row 2 (Gravity & Exhaustion Tripwires)
-row2 = st.columns(4)
+row2 = st.columns(2) + st.columns(2) if is_mobile else st.columns(4)
 row2[0].metric(
     label="Capex / Net Cash Flow",
     value=f"{cx_val:.1f}%",
