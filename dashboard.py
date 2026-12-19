@@ -269,7 +269,7 @@ with tab1:
     fig_cape.update_layout(height=380, hovermode="x unified")
     fig_cape.update_yaxes(title_text="Shiller CAPE (x)", secondary_y=False)
     fig_cape.update_yaxes(title_text="Excess CAPE Yield (%)", secondary_y=True)
-    st.plotly_chart(fig_cape, width="stretch")
+    render_chart(fig_cape, is_mobile)
 
     st.divider()
     col_head, col_opt = st.columns([3, 1])
@@ -388,7 +388,7 @@ with tab2:
         secondary_y=True,
     )
     fig_cred.update_layout(height=380, hovermode="x unified")
-    st.plotly_chart(fig_cred, width="stretch")
+    render_chart(fig_cred, is_mobile)
     c1, c2, c3 = st.columns(3)
 
     with c1:
@@ -679,7 +679,7 @@ with tab4:
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         margin=dict(t=45, b=30),
     )
-    st.plotly_chart(fig_rates, width="stretch")
+    render_chart(fig_rates, is_mobile)
 
     # --- Analytical Breadcrumbs: Real Hurdle & Physical Bottleneck Regime ---
     latest_be = plot_df["Breakeven_10Y"].dropna().iloc[-1]
